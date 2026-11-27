@@ -34,16 +34,15 @@ if ! git merge-base --is-ancestor "$SHA" origin/main; then
   exit 1
 fi
 
-if true; then
-  conclusion="$(curl -fsS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
-    "https://api.github.com/repos/$REPO/actions/runs?head_sha=$SHA&per_page=20" |
-    node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s).workflow_runs.filter(w=>w.name==="CI");console.log(r.length?`${r[0].status}/${r[0].conclusion}`:"none")})')"
-  if [ "$conclusion" != "completed/success" ]; then
-    echo "deploy: CI for $SHA is '$conclusion', not completed/success" >&2
-    exit 1
-  fi
-  echo "deploy: CI passed for $SHA"
+# The CI gate is not optional: a commit is deployed only after its CI run succeeded.
+conclusion="$(curl -fsS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
+  "https://api.github.com/repos/$REPO/actions/runs?head_sha=$SHA&per_page=20" |
+  node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s).workflow_runs.filter(w=>w.name==="CI");console.log(r.length?`${r[0].status}/${r[0].conclusion}`:"none")})')"
+if [ "$conclusion" != "completed/success" ]; then
+  echo "deploy: CI for $SHA is '$conclusion', not completed/success" >&2
+  exit 1
 fi
+echo "deploy: CI passed for $SHA"
 
 if [ "${SKIP_TESTS:-0}" != "1" ]; then
   pnpm typecheck
