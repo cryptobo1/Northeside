@@ -1,0 +1,27 @@
+{
+  "name": "@northeside/db",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schema": "./src/schema.ts",
+    "./crypto": "./src/crypto.ts",
+    "./migrations": "./src/apply-migrations.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "generate": "drizzle-kit generate && node scripts/embed-migrations.mjs",
+    "migrate": "tsx src/migrate.ts"
+  },
+  "dependencies": {
+    "@opentelemetry/api": "1.10.0",
+    "drizzle-orm": "0.45.4",
+    "postgres": "3.4.9"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.5.16",
+    "drizzle-kit": "0.31.11"
+  }
+}
