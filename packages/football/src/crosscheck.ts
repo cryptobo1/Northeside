@@ -104,6 +104,16 @@ export interface CrossCheckWindow {
   windowEnd?: number;
 }
 
+/** Why the secondary source contradicts a rule-based void, or null when it is consistent with it. */
+function contradictsVoid(reason: string, s: MatchResult, window: CrossCheckWindow): string | null {
+  if (reason === "kicked off before the on-chain lock") {
+    return window.lockTime !== undefined && s.kickoff >= window.lockTime - 60
+      ? "secondary source has it kicking off after the lock"
+      : null;
+  }
+  return s.status === "played" ? "secondary source has it played" : null;
+}
+
 export function crossCheck(fixtures: Fixture[], primary: MatchResult[], secondary: MatchResult[], window: CrossCheckWindow = {}): CrossCheck {
   const pById = new Map(primary.map((r) => [r.externalId, r]));
   const sByKey = new Map(secondary.map((r) => [keyOf(r.home, r.away), r]));
@@ -125,6 +135,14 @@ export function crossCheck(fixtures: Fixture[], primary: MatchResult[], secondar
         : window.windowEnd !== undefined && p.status !== "played" && p.kickoff > window.windowEnd
           ? "rescheduled outside the matchweek"
           : null;
+    // A rule-based void is decided from the primary source alone, so a postponed game the secondary
+    // no longer lists cannot block results (audit B9). But when the secondary still lists the game
+    // and contradicts the reason, one provider's schedule must not void it on its own: block instead.
+    const contradiction = voidReason && s ? contradictsVoid(voidReason, s, window) : null;
+    if (voidReason && contradiction) {
+      rows.push({ index: f.index, fixture: f, state: "conflict", detail: `primary: ${voidReason}; ${contradiction}`, primary: p, secondary: s });
+      continue;
+    }
     if (voidReason) {
       const result: CheckedFixture = { index: f.index, externalId: f.externalId, home: f.home, away: f.away, status: "void", homeGoals: 0, awayGoals: 0, reason: voidReason };
       rows.push({ index: f.index, fixture: f, state: "agree", result });
