@@ -10,7 +10,7 @@
 #   - stamps the deploy with the commit hash.
 #
 # Needs: NETLIFY_AUTH_TOKEN, NETLIFY_ACCOUNT_ID, NETLIFY_SITE_ID, GITHUB_TOKEN (the CI gate is not
-# optional). Optional: GITHUB_REPO (owner/name, default linoxbt/Northeside), SITE_URL (default
+# optional). Optional: GITHUB_REPO (owner/name, default cryptobo1/Northeside), SITE_URL (default
 # https://northeside.netlify.app), SKIP_TESTS=1 (the same commit already passed CI).
 # After publishing it smoke-tests the live site and re-publishes the previous deploy if that fails.
 set -euo pipefail
@@ -21,7 +21,7 @@ cd "$(git rev-parse --show-toplevel)"
 : "${NETLIFY_SITE_ID:?set NETLIFY_SITE_ID}"
 : "${GITHUB_TOKEN:?set GITHUB_TOKEN: a commit is deployed only after its CI run succeeded}"
 SITE_URL="${SITE_URL:-https://northeside.netlify.app}"
-REPO="${GITHUB_REPO:-linoxbt/Northeside}"
+REPO="${GITHUB_REPO:-cryptobo1/Northeside}"
 
 if [ -n "$(git status --porcelain)" ]; then
   echo "deploy: the working tree has uncommitted changes; commit or stash them first" >&2
