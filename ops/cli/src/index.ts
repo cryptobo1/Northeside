@@ -5,7 +5,7 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { hostRewardsAbi, matchweeksAbi } from "@northeside/chain";
+import { badgesAbi, erc20Abi, hostRewardsAbi, matchweeksAbi, nsdRewardsAbi } from "@northeside/chain";
 import {
   createCampaign,
   createContextFromEnv,
@@ -39,7 +39,8 @@ import { closeDb, schema } from "@northeside/db";
 import { eq } from "drizzle-orm";
 import { createWalletClient, getAddress, keccak256, toBytes } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { int, parse, qusdc, str } from "./args";
+import { int, parse, qusdc, QUSDC_DECIMALS, str } from "./args";
+import { pauseKey, pausePlan } from "./pause";
 
 const HELP = `northeside <command>
 
@@ -69,8 +70,9 @@ $NSD rewards (NSD_REWARDS_ADDRESS; schedule from NSD_POOL_PER_MATCHWEEK / NSD_PO
 Operations
   index                                run the chain indexer once
   index-rewind --from <block>          after a deep reorg: drop stored events from <block> and re-index
-  pause <matchweeks|rewards>           emergency pause (PAUSER_PRIVATE_KEY, else OPERATOR_PRIVATE_KEY)
-  unpause <matchweeks|rewards>
+  pause <matchweeks|rewards|nsd|badges>  emergency pause (PAUSER_PRIVATE_KEY; the operator key is a fallback
+                                       only for matchweeks and rewards, where it still holds PAUSER_ROLE)
+  unpause <matchweeks|rewards>         nsd and badges unpause only from the admin wallet
   status <id>                          on-chain state of a matchweek
   automation <pause|resume|status>     stop or restart the scheduled on-chain steps (takes effect at once)
   migrate                              apply pending database migrations
@@ -125,6 +127,11 @@ async function main() {
     }
     case "create-campaign": {
       const f = a.flags;
+      // Amounts are parsed as 6-decimal QUSDC; refuse a configured token that is anything else.
+      const decimals = await ctx.publicClient.readContract({ address: ctx.deployment.qusdc, abi: erc20Abi, functionName: "decimals" });
+      if (Number(decimals) !== QUSDC_DECIMALS) {
+        throw new Error(`QUSDC at ${ctx.deployment.qusdc} reports ${decimals} decimals, expected ${QUSDC_DECIMALS}`);
+      }
       const terms = readFileSync(str(f.terms, "terms"));
       return out(
         await createCampaign(ctx, {
@@ -187,18 +194,13 @@ async function main() {
     }
     case "pause":
     case "unpause": {
-      const target = a.positional[0];
-      if (target !== "matchweeks" && target !== "rewards") throw new Error("pause target must be matchweeks or rewards");
-      const key = (process.env.PAUSER_PRIVATE_KEY ?? process.env.OPERATOR_PRIVATE_KEY) as `0x${string}` | undefined;
-      if (!key) throw new Error("PAUSER_PRIVATE_KEY or OPERATOR_PRIVATE_KEY is required");
-      const signer = signerFor(key);
-      const address = target === "matchweeks" ? ctx.deployment.matchweeks : ctx.deployment.hostRewards;
+      const plan = pausePlan(a.positional[0], ctx.deployment);
+      const { target, address } = plan;
+      const signer = signerFor(pauseKey(plan, a.command, process.env));
+      const abi = { matchweeks: matchweeksAbi, hostRewards: hostRewardsAbi, nsdRewards: nsdRewardsAbi, badges: badgesAbi }[plan.abi];
       // sendWrite works around QIE's intrinsic-gas misestimate, so an emergency pause cannot run out
       // of gas (audit B16).
-      const hash =
-        target === "matchweeks"
-          ? await sendWrite(ctx, signer, { address, abi: matchweeksAbi, functionName: a.command } as never)
-          : await sendWrite(ctx, signer, { address, abi: hostRewardsAbi, functionName: a.command } as never);
+      const hash = await sendWrite(ctx, signer, { address, abi, functionName: a.command } as never);
       await confirm(ctx, hash, `${a.command}(${target})`);
       await audit(ctx, "pauser", a.command, { target }, hash);
       return out({ target, action: a.command, txHash: hash });

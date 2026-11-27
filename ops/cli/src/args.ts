@@ -32,6 +32,9 @@ export function int(v: string | true | undefined, name: string): number {
 }
 
 /** Parse a decimal QUSDC amount ("12.5") into 6-decimal base units without floats. */
+/** QUSDC on QIE mainnet has 6 decimals (checked on-chain by the deploy script and by create-campaign). */
+export const QUSDC_DECIMALS = 6;
+
 export function qusdc(v: string | true | undefined, name: string): bigint {
   if (typeof v !== "string" || !/^\d+(\.\d{1,6})?$/.test(v)) throw new Error(`--${name} must be a QUSDC amount like 12.5`);
   const [whole, frac = ""] = v.split(".");

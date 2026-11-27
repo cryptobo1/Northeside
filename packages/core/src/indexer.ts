@@ -280,7 +280,7 @@ async function project(ctx: CoreContext, e: Decoded, txHash: string, at: Date) {
       const [known] = await db.select({ id: schema.matchweeks.id, createTx: schema.matchweeks.createTx }).from(schema.matchweeks).where(eq(schema.matchweeks.id, num(a.id)));
       if (!known) {
         await ctx.alert(
-          `URGENT: matchweek ${num(a.id)} was created on-chain (tx ${txHash}) but Northeside never imported it. If nobody on the team did this, the operator key may be leaked: pause NSDRewards and HostRewards with the pauser key, challenge its results, and rotate the server keys (docs/OWNER-ACTIONS.md).`,
+          `URGENT: matchweek ${num(a.id)} was created on-chain (tx ${txHash}) but Northeside never imported it. If nobody on the team did this, the operator key may be leaked: pause NSDRewards and HostRewards with the pauser key (pnpm cli pause nsd, pnpm cli pause rewards), challenge its results, and rotate the server keys (docs/OWNER-ACTIONS.md).`,
         );
       }
       // Every field the chain fixed, so a crash between the create transaction and the operator's own

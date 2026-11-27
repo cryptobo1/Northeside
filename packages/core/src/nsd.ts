@@ -326,7 +326,7 @@ export async function watchNsdRoots(ctx: CoreContext, limits: { weeklyMax?: bigi
 /** The alert for a reward root Northeside did not post. */
 export function unexpectedRootAlert(matchweekId: number, root: string, postedAt?: number) {
   const claimable = postedAt ? ` Claims open at ${new Date((postedAt + 24 * 3600) * 1000).toISOString()}.` : "";
-  return `URGENT: an $NSD reward root for matchweek ${matchweekId} (${root}) is on-chain that Northeside did not post. The operator key may be leaked.${claimable} Now: void it from the admin wallet (NSDRewards.voidRoot(${matchweekId})), pause NSDRewards with the pauser key, and rotate the server keys (docs/OWNER-ACTIONS.md).`;
+  return `URGENT: an $NSD reward root for matchweek ${matchweekId} (${root}) is on-chain that Northeside did not post. The operator key may be leaked.${claimable} Now: void it from the admin wallet (NSDRewards.voidRoot(${matchweekId})), pause NSDRewards with the pauser key (pnpm cli pause nsd), and rotate the server keys (docs/OWNER-ACTIONS.md).`;
 }
 
 function rewardsAddress(ctx: CoreContext): Address {
